@@ -74,26 +74,49 @@ function start_session(): void
     session_start();
 }
 
+/** 是否已完成安装（存在 config.local.php 或环境变量提供了账号与密钥） */
+function is_installed(): bool
+{
+    return !empty(app_config()['installed']);
+}
+
 function is_logged_in(): bool
 {
     start_session();
     $hash = (string)app_config()['auth']['password_hash'];
+    if ($hash === '') {
+        return false;
+    }
     $current = isset($_SESSION['password']) ? (string)$_SESSION['password'] : '';
     return $current !== '' && hash_equals($hash, $current);
 }
 
-/** 页面级鉴权：未登录跳转登录页 */
+/** 页面级鉴权：未安装跳转安装页，未登录跳转登录页 */
 function require_login(): void
 {
+    if (!is_installed()) {
+        header('Location: install.php');
+        exit;
+    }
     if (!is_logged_in()) {
         header('Location: login.php?w=2');
         exit;
     }
 }
 
-/** 接口级鉴权：未登录返回 401 */
+/** 接口级鉴权：未安装返回 503，未登录返回 401 */
 function require_login_api(bool $json = true, int $status = 401): void
 {
+    if (!is_installed()) {
+        http_response_code(503);
+        if ($json) {
+            header('Content-Type: application/json; charset=utf-8');
+            echo json_encode(['success' => false, 'error' => '系统尚未安装']);
+        } else {
+            echo '系统尚未安装';
+        }
+        exit;
+    }
     if (is_logged_in()) {
         return;
     }
@@ -151,6 +174,21 @@ function csrf_check(): void
  * 数据库
  * ------------------------------------------------------------------------ */
 
+/** 构建 MySQL DSN，支持 host 中携带端口（如 127.0.0.1:3306） */
+function build_mysql_dsn(string $host, string $dbName = '', string $charset = 'utf8mb4'): string
+{
+    $port = '';
+    if (preg_match('/^([^:]+):(\d+)$/', $host, $m)) {
+        $host = $m[1];
+        $port = ';port=' . (int)$m[2];
+    }
+    $dsn = 'mysql:host=' . $host . $port . ';charset=' . $charset;
+    if ($dbName !== '') {
+        $dsn .= ';dbname=' . $dbName;
+    }
+    return $dsn;
+}
+
 /** @return PDO 单例连接；自动兼容旧部署的不同账号 */
 function db(): PDO
 {
@@ -160,6 +198,9 @@ function db(): PDO
     }
 
     $config = app_config()['db'];
+    if ((string)$config['user'] === '') {
+        throw new RuntimeException('数据库尚未配置，请先访问 install.php');
+    }
     $candidates = [[
         'user' => $config['user'],
         'pass' => $config['pass'],
@@ -168,11 +209,10 @@ function db(): PDO
         $candidates[] = $fallback;
     }
 
-    $dsn = sprintf(
-        'mysql:host=%s;dbname=%s;charset=%s',
-        $config['host'],
-        $config['name'],
-        $config['charset']
+    $dsn = build_mysql_dsn(
+        (string)$config['host'],
+        (string)$config['name'],
+        (string)$config['charset']
     );
 
     $lastError = null;
@@ -393,15 +433,14 @@ function page_open(string $title, string $extraHead = '', string $bodyClass = 'm
     echo '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">' . "\n";
     echo '<meta name="theme-color" content="' . $themeColor . '">' . "\n";
     echo csrf_meta() . "\n";
-    echo '<link rel="preconnect" href="https://cdn.yahc.top" crossorigin>' . "\n";
-    echo '<link rel="stylesheet" href="https://cdn.yahc.top/css/mdui.min.css">' . "\n";
-    echo '<link rel="stylesheet" href="https://cdn.yahc.top/css/mdui.css">' . "\n";
-    echo '<link rel="stylesheet" href="assets/theme.css?v=3">' . "\n";
+    echo '<link rel="stylesheet" href="assets/vendor/mdui.min.css?v=1">' . "\n";
+    echo '<link rel="stylesheet" href="assets/vendor/mdui.css?v=1">' . "\n";
+    echo '<link rel="stylesheet" href="assets/theme.css?v=4">' . "\n";
     if ($extraHead !== '') {
         echo $extraHead . "\n";
     }
-    echo '<script src="https://cdn.yahc.top/js/mdui.min.js"></script>' . "\n";
-    echo '<script src="assets/theme.js?v=3"></script>' . "\n";
+    echo '<script src="assets/vendor/mdui.min.js?v=1"></script>' . "\n";
+    echo '<script src="assets/theme.js?v=4"></script>' . "\n";
     echo "</head>\n";
     echo '<body class="' . h($bodyClass) . '">' . "\n";
 }
@@ -586,6 +625,27 @@ function list_diary_images(int $id, int $maxCount): array
  * AI
  * ------------------------------------------------------------------------ */
 
+/** 读取系统提示词：优先用户自定义文件，其次默认提示词 */
+function load_system_prompt(): string
+{
+    $root = dirname(__DIR__);
+    $custom = $root . '/system_prompt.txt';
+    if (is_file($custom)) {
+        $content = trim((string)file_get_contents($custom));
+        if ($content !== '') {
+            return $content;
+        }
+    }
+    $default = $root . '/system_prompt.default.txt';
+    if (is_file($default)) {
+        $content = trim((string)file_get_contents($default));
+        if ($content !== '') {
+            return $content;
+        }
+    }
+    return '你是一位温柔、敏锐、克制的日记陪伴者。请用中文回应，真诚而具体，不过度说教。';
+}
+
 /**
  * 调用大模型（非流式），带重试。
  *
@@ -594,6 +654,9 @@ function list_diary_images(int $id, int $maxCount): array
 function ai_request(array $messages, array $overrides = []): string
 {
     $config = app_config()['ai'];
+    if ((string)$config['key'] === '') {
+        throw new RuntimeException('尚未配置 AI API Key，请在 install.php 或提示词设置中配置');
+    }
     $payload = array_merge([
         'model'       => $config['model'],
         'messages'    => $messages,

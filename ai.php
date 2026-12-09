@@ -23,7 +23,7 @@ if ($row === null) {
 $parts = split_diary_date($row['date'] ?? '');
 
 $extraHead = <<<'HTML'
-<script src="https://cdn.yahc.top/js/marked.js"></script>
+<script src="assets/vendor/marked.js?v=1"></script>
 <style>
     .analysis-loading { text-align: center; padding-top: 6px; }
     .analysis-loading .elapsed { color: gray; font-size: 13px; }

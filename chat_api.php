@@ -96,10 +96,7 @@ function save_chat_message(PDO $pdo, int $diaryId, string $content, string $role
 
 function build_chat_messages(string $userMessage, array $history, array $diary): array
 {
-    $systemPrompt = @file_get_contents(__DIR__ . '/system_prompt.txt');
-    if ($systemPrompt === false || trim($systemPrompt) === '') {
-        $systemPrompt = '你是一个温柔、敏锐的日记陪伴者。请用中文回复，适度使用 Markdown。';
-    }
+    $systemPrompt = load_system_prompt();
 
     $diaryDate = (string)($diary['date'] ?? '未知日期');
     $diarySc = (string)($diary['sc'] ?? '未知');

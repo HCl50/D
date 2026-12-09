@@ -1,3 +1,5 @@
+/config.local.php
+/system_prompt.txt
 /upload/
 /diary_analysis_cache.json
 *.tmp

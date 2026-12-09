@@ -2,6 +2,10 @@
 require_once __DIR__ . '/lib/app.php';
 start_session();
 
+if (!is_installed()) {
+    redirect('install.php');
+}
+
 $loggedOut = false;
 
 if ((string)($_GET['w'] ?? '') === '3') {

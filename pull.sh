@@ -12,11 +12,11 @@
 #   REPO_URL    仓库地址，默认 https://github.com/HCl50/D.git
 #   BRANCH      分支，默认 main
 #   REMOTE      远程名，默认 origin
-#   KEEP_CONFIG 默认 1：保留服务器上的 config.php（数据库/AI 配置）
+#   KEEP_CONFIG 默认 1：保留服务器上的 config.local.php（数据库/AI/登录密钥配置）
 #   KEEP_PROMPT 默认 1：保留服务器上通过界面编辑过的 system_prompt.txt
 #   SKIP_LINT   默认 0：设为 1 可跳过 php -l 语法检查
 #
-# 示例：完全按仓库覆盖（不保留 config.php / system_prompt.txt）
+# 示例：完全按仓库覆盖（不保留 config.local.php / system_prompt.txt）
 #   KEEP_CONFIG=0 KEEP_PROMPT=0 ./pull.sh
 #
 # 说明：
@@ -64,9 +64,9 @@ fi
 
 BACKUP_DIR="$(mktemp -d)"
 restore_backups() {
-    if [ "$KEEP_CONFIG" = "1" ] && [ -f "$BACKUP_DIR/config.php" ]; then
-        cp -p "$BACKUP_DIR/config.php" "$APP_DIR/config.php"
-        log "已保留服务器 config.php"
+    if [ "$KEEP_CONFIG" = "1" ] && [ -f "$BACKUP_DIR/config.local.php" ]; then
+        cp -p "$BACKUP_DIR/config.local.php" "$APP_DIR/config.local.php"
+        log "已保留服务器 config.local.php"
     fi
     if [ "$KEEP_PROMPT" = "1" ] && [ -f "$BACKUP_DIR/system_prompt.txt" ]; then
         cp -p "$BACKUP_DIR/system_prompt.txt" "$APP_DIR/system_prompt.txt"
@@ -79,8 +79,8 @@ cleanup() {
 }
 trap cleanup EXIT
 
-if [ -f "$APP_DIR/config.php" ]; then
-    cp -p "$APP_DIR/config.php" "$BACKUP_DIR/config.php"
+if [ -f "$APP_DIR/config.local.php" ]; then
+    cp -p "$APP_DIR/config.local.php" "$BACKUP_DIR/config.local.php"
 fi
 if [ -f "$APP_DIR/system_prompt.txt" ]; then
     cp -p "$APP_DIR/system_prompt.txt" "$BACKUP_DIR/system_prompt.txt"

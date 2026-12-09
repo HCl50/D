@@ -238,7 +238,7 @@ $mostActiveDayCount = (int)($cacheData['mostActiveDay']['count'] ?? 0);
 $totalChars = (int)($cacheData['wordStats']['totalChars'] ?? 0);
 
 $extraHead = <<<'HTML'
-<script src="https://cdn.jsdelivr.net/npm/chart.js/dist/chart.umd.min.js"></script>
+<script src="assets/vendor/chart.umd.min.js?v=1"></script>
 <style>
     .chart-container { height: 300px; position: relative; margin-top: 20px; }
     .chart-grid {

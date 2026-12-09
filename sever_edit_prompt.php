@@ -8,8 +8,18 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 csrf_check();
 
 $prompt = isset($_POST['prompt']) ? (string)$_POST['prompt'] : '';
+$action = (string)($_POST['action'] ?? 'save');
 $path = __DIR__ . '/system_prompt.txt';
-$current = is_file($path) ? (string)file_get_contents($path) : '';
+
+if ($action === 'reset') {
+    if (is_file($path) && !@unlink($path)) {
+        app_log('恢复默认提示词失败');
+        redirect('prompt.php?w=2');
+    }
+    redirect('prompt.php?w=3');
+}
+
+$current = load_system_prompt();
 
 if ($prompt === '' || $prompt === $current) {
     redirect('prompt.php?w=2');

@@ -161,6 +161,10 @@ page_open('D', '', 'mdui-appbar-with-toolbar mdui-drawer-body-left');
             <div class="mdui-list-item-content">&nbsp;&nbsp;大模型设置</div>
             <i class="mdui-icon material-icons">chat</i>
         </li></a>
+        <a href="install.php"><li class="mdui-list-item mdui-ripple">
+            <div class="mdui-list-item-content">&nbsp;&nbsp;系统设置</div>
+            <i class="mdui-icon material-icons">settings</i>
+        </li></a>
         <a onclick="requestFullscreen()" hidden="hidden"><li class="mdui-list-item mdui-ripple">
             <div class="mdui-list-item-content">&nbsp;&nbsp;全屏显示</div>
             <i class="mdui-icon material-icons">chat</i>

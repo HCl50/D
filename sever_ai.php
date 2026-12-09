@@ -85,10 +85,7 @@ try {
         5 => '平静/中性',
     ];
 
-    $systemPrompt = @file_get_contents(__DIR__ . '/system_prompt.txt');
-    if ($systemPrompt === false || trim($systemPrompt) === '') {
-        $systemPrompt = '你是一位温柔、敏锐的日记陪伴者，请用中文回应，语气诚恳克制。';
-    }
+    $systemPrompt = load_system_prompt();
 
     $messages = [
         ['role' => 'system', 'content' => $systemPrompt],

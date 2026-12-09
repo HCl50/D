@@ -2,6 +2,10 @@
 require_once __DIR__ . '/lib/app.php';
 start_session();
 
+if (!is_installed()) {
+    redirect('install.php');
+}
+
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     redirect('login.php');
 }

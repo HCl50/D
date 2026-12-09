@@ -43,7 +43,7 @@ try {
 }
 
 $extraHead = <<<'HTML'
-<script src="https://cdn.yahc.top/js/marked.js"></script>
+<script src="assets/vendor/marked.js?v=1"></script>
 <style>
     .chat-container {
         max-width: 700px;
