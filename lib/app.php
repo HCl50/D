@@ -26,6 +26,15 @@ function app_log(string $message): void
     error_log('[D] ' . $message);
 }
 
+/** 清除统计缓存，写操作后保证数据立即生效 */
+function clear_stats_cache(): void
+{
+    $file = app_config()['cache']['diary_stats'] ?? '';
+    if ($file !== '' && is_file($file) && !@unlink($file)) {
+        app_log('无法删除统计缓存：' . $file);
+    }
+}
+
 /** HTML 转义 */
 function h($value): string
 {
@@ -212,7 +221,9 @@ function search_diaries(string $keyword): array
     }
     $like = '%' . addcslashes($keyword, '\\%_') . '%';
     $stmt = db()->prepare(
-        "SELECT * FROM ds WHERE hid != 'hid' AND (words LIKE ? OR date LIKE ?) ORDER BY id DESC LIMIT 300"
+        "SELECT id, date, sc, num, image, tag, ai FROM ds
+         WHERE hid != 'hid' AND (words LIKE ? OR date LIKE ?)
+         ORDER BY id DESC LIMIT 300"
     );
     $stmt->execute([$like, $like]);
     return $stmt->fetchAll();
@@ -509,6 +520,24 @@ function convert_image_to_jpeg(string $source, string $target, int $quality): bo
                 case 8:
                     $image = imagerotate($image, 90, 0);
                     break;
+            }
+        }
+    }
+
+    // 限制长边尺寸，降低存储与带宽（保持等比）
+    $maxDimension = (int)(app_config()['upload']['max_dimension'] ?? 2560);
+    if ($maxDimension > 0 && function_exists('imagescale')) {
+        $width  = imagesx($image);
+        $height = imagesy($image);
+        if (max($width, $height) > $maxDimension) {
+            $scaled = $width >= $height
+                ? @imagescale($image, $maxDimension)
+                : @imagescale($image, -1, $maxDimension);
+            if ($scaled) {
+                if (PHP_VERSION_ID < 80000) {
+                    imagedestroy($image);
+                }
+                $image = $scaled;
             }
         }
     }

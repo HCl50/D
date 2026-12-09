@@ -3,39 +3,42 @@ require_once __DIR__ . '/lib/app.php';
 require_login();
 
 try {
-    $allDiaries = db()->query('SELECT * FROM ds ORDER BY id DESC')->fetchAll();
+    // 列表与统计只需要这些字段，避免把 LONGTEXT 正文全部读入内存
+    $allDiaries = db()->query(
+        'SELECT id, date, sc, num, image, tag, ai, hid FROM ds ORDER BY id DESC'
+    )->fetchAll();
 } catch (Throwable $e) {
     app_log('首页读取失败：' . $e->getMessage());
     $allDiaries = [];
     $loadError = '数据暂时无法加载，请稍后再试';
 }
 
-// 可见日记（隐藏的既不出现在列表，也不计入统计）
-$visibleDiaries = array_values(array_filter($allDiaries, static function ($row) {
-    return ($row['hid'] ?? '') !== 'hid';
-}));
-
-/* ------------------------------ 统计 ------------------------------ */
+/* 一次遍历完成过滤、统计与日期解析 */
+$entries = [];
 $totalWords = 0;
 $totalImages = 0;
-foreach ($visibleDiaries as $row) {
-    $totalWords += (int)($row['num'] ?? 0);
-    $totalImages += (int)($row['image'] ?? 0);
-}
-$totalDiaries = count($visibleDiaries);
-
-/* ------------------------------ 按真实时间排序 ------------------------------ */
-$withTime = [];
-foreach ($visibleDiaries as $row) {
+foreach ($allDiaries as $row) {
+    if (($row['hid'] ?? '') === 'hid') {
+        continue;
+    }
     $d = split_diary_date($row['date'] ?? '');
     $ts = strtotime(trim($d['date'] . ' ' . $d['time']));
     if ($ts === false) {
         $ts = strtotime($d['date']);
     }
     $row['_ts'] = $ts === false ? 0 : $ts;
-    $withTime[] = $row;
+    $row['_y']  = (int)substr($d['date'], 0, 4);
+    $row['_md'] = substr($d['date'], 5, 5);
+    $dayTs = strtotime($d['date']);
+    $row['_day'] = $dayTs === false ? 0 : $dayTs;
+    $entries[] = $row;
+
+    $totalWords  += (int)($row['num'] ?? 0);
+    $totalImages += (int)($row['image'] ?? 0);
 }
-usort($withTime, static function ($a, $b) {
+$totalDiaries = count($entries);
+
+usort($entries, static function ($a, $b) {
     if ($a['_ts'] === $b['_ts']) {
         return (int)$b['id'] <=> (int)$a['id'];
     }
@@ -47,12 +50,11 @@ $currentYear = (int)date('Y');
 $currentDay  = date('m-d');
 
 $yearBuckets = [];
-foreach ($visibleDiaries as $row) {
-    $d = split_diary_date($row['date'] ?? '');
-    if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $d['date'], $m)) {
+foreach ($entries as $row) {
+    if ($row['_y'] <= 0 || strlen($row['_md']) !== 5) {
         continue;
     }
-    $yearBuckets[(int)$m[1]][] = $row;
+    $yearBuckets[$row['_y']][] = $row;
 }
 
 $onThisDay = [];
@@ -64,7 +66,7 @@ foreach ($yearBuckets as $year => $rows) {
     $pick = null;
     // 优先同月同日
     foreach ($rows as $row) {
-        if (substr((string)$row['date'], 5, 5) === $currentDay) {
+        if ($row['_md'] === $currentDay) {
             $pick = $row;
             break;
         }
@@ -74,12 +76,10 @@ foreach ($yearBuckets as $year => $rows) {
         $target = strtotime($year . '-' . $currentDay . ' 12:00:00');
         $bestDiff = null;
         foreach ($rows as $row) {
-            $d = split_diary_date($row['date'] ?? '');
-            $ts = strtotime($d['date'] . ' 12:00:00');
-            if ($ts === false) {
+            if ($row['_day'] <= 0) {
                 continue;
             }
-            $diff = abs($ts - $target);
+            $diff = abs($row['_day'] - $target);
             if ($bestDiff === null || $diff < $bestDiff) {
                 $bestDiff = $diff;
                 $pick = $row;
@@ -92,13 +92,10 @@ foreach ($yearBuckets as $year => $rows) {
 }
 
 /* ------------------------------ 随机一篇 ------------------------------ */
-$randomDiary = null;
-if (!empty($visibleDiaries)) {
-    $randomDiary = $visibleDiaries[array_rand($visibleDiaries)];
-}
+$randomDiary = !empty($entries) ? $entries[array_rand($entries)] : null;
 $randomIds = array_map(static function ($row) {
     return (int)$row['id'];
-}, $visibleDiaries);
+}, $entries);
 
 /* ------------------------------ 问候语 ------------------------------ */
 $hour = (int)date('G');
@@ -267,12 +264,12 @@ page_open('D', '', 'mdui-appbar-with-toolbar mdui-drawer-body-left');
     </div><br />
 
     <ul class="mdui-list">
-        <?php if (empty($withTime)): ?>
+        <?php if (empty($entries)): ?>
             <li><?= render_empty('还没有日记，去写下第一篇吧', 'edit_note') ?></li>
         <?php else: ?>
             <?php
             $lastMonth = null;
-            foreach ($withTime as $row):
+            foreach ($entries as $row):
                 $currentMonth = substr((string)$row['date'], 0, 7);
                 if ($currentMonth !== $lastMonth):
                     $lastMonth = $currentMonth;

@@ -11,6 +11,7 @@ if ($id <= 0) {
 try {
     $stmt = db()->prepare("UPDATE ds SET hid = 'hid' WHERE id = ?");
     $stmt->execute([$id]);
+    clear_stats_cache();
 } catch (Throwable $e) {
     app_log('隐藏日记失败：' . $e->getMessage());
 }

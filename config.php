@@ -45,9 +45,13 @@ return [
     ],
 
     'upload' => [
-        'dir'          => __DIR__ . '/upload',
-        'max_bytes'    => 15 * 1024 * 1024,
-        'jpeg_quality' => 70,
+        'dir'           => __DIR__ . '/upload',
+        'max_bytes'     => 15 * 1024 * 1024,
+        'jpeg_quality'  => 70,
+        // 上传时若长边超过该值则等比缩小，降低存储与加载成本
+        'max_dimension' => 2560,
+        // 图库缩略图宽度
+        'thumb_width'   => 320,
     ],
 
     'cache' => [

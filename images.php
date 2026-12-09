@@ -124,14 +124,23 @@ page_open('D - 图库', $extraHead);
             if (isLoaded(item) || item.getAttribute('data-loading') === '1') return;
             item.setAttribute('data-loading', '1');
             var id = item.getAttribute('data-id');
+            var count = item.getAttribute('data-count') || '';
             var box = item.querySelector('.thumbnail-container');
             box.innerHTML = '<div class="mdui-spinner mdui-spinner-colorable thumb-loading"></div>';
 
-            fetch('get_images.php?id=' + encodeURIComponent(id))
+            var url = 'get_images.php?id=' + encodeURIComponent(id);
+            if (count !== '') {
+                url += '&count=' + encodeURIComponent(count);
+            }
+
+            fetch(url)
                 .then(function (response) { return response.json(); })
                 .then(function (data) {
                     box.innerHTML = '';
-                    (data.images || []).forEach(function (src) {
+                    var originals = data.images || [];
+                    var thumbs = (data.thumbs && data.thumbs.length) ? data.thumbs : originals;
+                    thumbs.forEach(function (src, index) {
+                        var original = originals[index] || src;
                         var img = document.createElement('img');
                         img.className = 'thumbnail';
                         img.loading = 'lazy';
@@ -141,11 +150,11 @@ page_open('D - 图库', $extraHead);
                         img.addEventListener('load', function () { img.classList.add('loaded'); });
                         img.addEventListener('click', function (event) {
                             event.stopPropagation();
-                            window.open(src, '_blank', 'noopener');
+                            window.open(original, '_blank', 'noopener');
                         });
                         box.appendChild(img);
                     });
-                    if (!data.images || !data.images.length) {
+                    if (!originals.length) {
                         box.innerHTML = '<span class="gary" style="font-size:13px">图片文件已丢失</span>';
                     }
                     box.setAttribute('data-loaded', 'true');

@@ -126,6 +126,8 @@ php -r 'echo md5("你的新密钥"), PHP_EOL;'
 
 > **建议**：生产环境通过环境变量提供数据库密码与 AI Key，并轮换已在历史版本中出现过的 Key。
 
+上传图片的最长边限制（默认 2560px）与图库缩略图宽度（默认 320px）可在 `config.php` 的 `upload` 配置中调整。
+
 ---
 
 ## 目录结构
@@ -148,10 +150,13 @@ php -r 'echo md5("你的新密钥"), PHP_EOL;'
 ├── ai.php                  # AI 分析
 ├── chat.php                # 深聊
 ├── prompt.php              # 提示词编辑
+├── thumb.php               # 图库缩略图（按需生成并缓存）
+├── pull.sh                 # 服务器一键拉取更新脚本
 ├── sever_*.php             # 对应写操作接口
 ├── get_*.php               # 对应读取接口
 ├── system_prompt.txt       # AI 系统提示词
 └── upload/                 # 上传图片（运行时生成，已 gitignore）
+    └── thumbs/             # 缩略图缓存（运行时生成）
 ```
 
 ---
@@ -173,8 +178,11 @@ php -r 'echo md5("你的新密钥"), PHP_EOL;'
 ### 性能
 
 - 首页由“多次查询 + N 次往年查询”改为**一次取数、内存计算**。
-- 图库、日历、统计均使用单条聚合查询；统计缓存改为原子写入。
-- 上传图片统一重编码压缩，限制单张大小，按需加载展示。
+- 首页只查询列表所需字段，不再把全部 `LONGTEXT` 正文读入内存。
+- 图库按需生成并缓存缩略图，列表不再直接加载原图；图片数量由页面传入，避免逐篇查询数据库。
+- 图库、日历、统计均使用单条查询；日历汇总与日期映射合并为一次查询。
+- 上传图片统一重编码压缩，限制单张大小与长边尺寸（默认 2560px）。
+- 统计缓存改为原子写入，并在新增、编辑、隐藏、删除后自动失效。
 - 共享静态资源带版本号，便于浏览器长期缓存。
 
 ### 正确性
@@ -197,6 +205,41 @@ php -r 'echo md5("你的新密钥"), PHP_EOL;'
 - 会话 Cookie 增加 `HttpOnly` / `SameSite=Lax`，登录后重建 Session ID。
 - 移除页面中的明文密钥回填（不再把通行密钥写入 localStorage）。
 - AI 请求开启 SSL 证书校验；CORS 通配已移除。
+
+---
+
+## 服务器更新（pull.sh）
+
+在服务器上的项目目录执行：
+
+```bash
+chmod +x pull.sh
+./pull.sh
+```
+
+脚本会：
+
+1. 首次运行时自动 `git init` 并添加远程仓库；
+2. 拉取 `main` 分支并强制同步到最新版本；
+3. 保留 `upload/` 图片目录；
+4. 默认保留服务器上的 `config.php` 与 `system_prompt.txt`；
+5. 删除统计缓存，使其按新数据重新生成；
+6. 对所有 PHP 文件执行 `php -l`，失败时自动回滚到更新前版本。
+
+常用选项：
+
+```bash
+# 完全按仓库覆盖（不保留 config.php / system_prompt.txt）
+KEEP_CONFIG=0 KEEP_PROMPT=0 ./pull.sh
+
+# 指定仓库或分支
+REPO_URL=https://github.com/HCl50/D.git BRANCH=main ./pull.sh
+
+# 跳过语法检查
+SKIP_LINT=1 ./pull.sh
+```
+
+> 更新会覆盖所有被 Git 跟踪的文件，但不会删除 `upload/`、`config.php`（默认保留）以及服务器上其他未被跟踪的文件。
 
 ---
 

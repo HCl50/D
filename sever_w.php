@@ -18,15 +18,13 @@ $textLength = count_text_chars($cleanedWords);
 
 try {
     $pdo = db();
-    $pdo->beginTransaction();
 
     if ($id > 0) {
-        // 编辑已有日记
-        $stmt = $pdo->prepare('SELECT id, date, image FROM ds WHERE id = ? FOR UPDATE');
+        // 编辑：先读取并处理图片，避免在事务中做耗时的重编码
+        $stmt = $pdo->prepare('SELECT id, date, image FROM ds WHERE id = ? LIMIT 1');
         $stmt->execute([$id]);
         $existing = $stmt->fetch();
         if (!$existing) {
-            $pdo->rollBack();
             throw new RuntimeException('这篇日记不存在');
         }
 
@@ -40,7 +38,16 @@ try {
         if (!empty($_FILES['images']['name'][0])) {
             $newImageCount = save_uploaded_images($_FILES['images'], $id, $currentImageCount);
         }
-        $totalImageCount = $currentImageCount + $newImageCount;
+
+        $pdo->beginTransaction();
+        $lock = $pdo->prepare('SELECT image FROM ds WHERE id = ? FOR UPDATE');
+        $lock->execute([$id]);
+        $lockedRow = $lock->fetch();
+        if (!$lockedRow) {
+            $pdo->rollBack();
+            throw new RuntimeException('这篇日记不存在');
+        }
+        $totalImageCount = (int)$lockedRow['image'] + $newImageCount;
 
         $update = $pdo->prepare(
             "UPDATE ds SET words = ?, sc = ?, hid = '', date = ?, num = ?, image = ?, tag = ? WHERE id = ?"
@@ -48,10 +55,12 @@ try {
         $update->execute([$cleanedWords, $sc, $date, $textLength, $totalImageCount, $tag, $id]);
 
         $pdo->commit();
+        clear_stats_cache();
         redirect('d.php?id=' . $id);
     }
 
     // 新建日记
+    $pdo->beginTransaction();
     $maxId = (int)$pdo->query('SELECT COALESCE(MAX(id), 0) FROM ds FOR UPDATE')->fetchColumn();
     $newId = $maxId + 1;
 
@@ -69,6 +78,7 @@ try {
     $insert->execute([$newId, $dateData, $cleanedWords, $sc, '', $textLength, $imageCount, $tag]);
 
     $pdo->commit();
+    clear_stats_cache();
     redirect('d.php?id=' . $newId);
 } catch (Throwable $e) {
     if (isset($pdo) && $pdo instanceof PDO && $pdo->inTransaction()) {

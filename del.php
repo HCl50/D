@@ -32,6 +32,7 @@ try {
     }
 
     $pdo->commit();
+    clear_stats_cache();
 } catch (Throwable $e) {
     if (isset($pdo) && $pdo instanceof PDO && $pdo->inTransaction()) {
         $pdo->rollBack();

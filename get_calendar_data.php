@@ -45,15 +45,23 @@ try {
     $startDate = sprintf('%04d-%02d-01', $year, $month);
     $endDate = date('Y-m-t', strtotime($startDate));
 
+    // 一次查询同时得到日期映射与当月汇总
     $stmt = db()->prepare(
-        "SELECT id, LEFT(date, 10) AS diary_date FROM ds
+        "SELECT id, LEFT(date, 10) AS diary_date, num, image FROM ds
          WHERE hid != 'hid' AND LEFT(date, 10) BETWEEN ? AND ?
          ORDER BY date ASC, id ASC"
     );
     $stmt->execute([$startDate, $endDate]);
 
     $dateIdMap = [];
+    $diaryCount = 0;
+    $totalWords = 0;
+    $totalImages = 0;
     while ($row = $stmt->fetch()) {
+        $diaryCount++;
+        $totalWords  += (int)($row['num'] ?? 0);
+        $totalImages += (int)($row['image'] ?? 0);
+
         $date = (string)$row['diary_date'];
         if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
             // 同一天多篇时保留最新一篇（id 更大）
@@ -61,19 +69,6 @@ try {
         }
     }
 
-    $statsStmt = db()->prepare(
-        "SELECT COUNT(*) AS diary_count,
-                COALESCE(SUM(num), 0) AS total_words,
-                COALESCE(SUM(image), 0) AS total_images
-         FROM ds
-         WHERE hid != 'hid' AND LEFT(date, 10) BETWEEN ? AND ?"
-    );
-    $statsStmt->execute([$startDate, $endDate]);
-    $stats = $statsStmt->fetch();
-
-    $diaryCount = (int)$stats['diary_count'];
-    $totalWords = (int)$stats['total_words'];
-    $totalImages = (int)$stats['total_images'];
     $avgWords = $diaryCount > 0 ? (int)round($totalWords / $diaryCount) : 0;
 
     // 完成率：已写天数 / 已度过天数
