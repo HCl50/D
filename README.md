@@ -26,12 +26,21 @@
 
 | 项目 | 要求 |
 | --- | --- |
-| PHP | 7.4 及以上（推荐 8.1+） |
+| PHP | 7.4 及以上（推荐 8.1+；已在 PHP 8.4 实测） |
 | 数据库 | MySQL 5.7+ / MariaDB 10.3+ |
 | PHP 扩展 | `pdo_mysql`、`mbstring`、`gd`、`curl`、`exif` |
 | Web 服务器 | Apache / Nginx / PHP 内置服务器均可 |
 
 所有前端依赖（MDUI、Chart.js、marked.js、Roboto、Material Icons、界面字体）均已放在 `assets/` 内，不请求外部 CDN。
+
+### PHP 8.4 兼容
+
+- 全量代码已在 PHP 8.4.28 下完成语法检查与运行测试。
+- 统一使用 PDO，不依赖已移除的 `mysql_*` 函数。
+- 会话 Cookie 使用 PHP 7.3+ 的数组参数形式，并开启严格模式。
+- 对 PHP 8+ 中已无实际作用、且在新版本中标记弃用的 `curl_close()` / `imagedestroy()` 做了版本判断。
+- 图片旋转、缩放等 GD 调用增加失败保护，避免异常类型错误。
+- `composer.json` 声明了 PHP 与扩展要求，便于环境检查。
 
 ---
 

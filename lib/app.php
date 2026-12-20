@@ -60,6 +60,8 @@ function start_session(): void
         return;
     }
     $config = app_config();
+    @ini_set('session.use_strict_mode', '1');
+    @ini_set('session.use_only_cookies', '1');
     if (PHP_VERSION_ID >= 70300) {
         session_set_cookie_params([
             'lifetime' => (int)$config['auth']['session_lifetime'],
@@ -545,20 +547,30 @@ function convert_image_to_jpeg(string $source, string $target, int $quality): bo
         return false;
     }
 
-    // 修正 EXIF 方向
+    // 修正 EXIF 方向（PHP 8 下 imagerotate 失败时保留原图）
     if ($info[2] === IMAGETYPE_JPEG && function_exists('exif_read_data')) {
         $exif = @exif_read_data($source);
         if (!empty($exif['Orientation'])) {
+            $rotation = 0;
             switch ((int)$exif['Orientation']) {
                 case 3:
-                    $image = imagerotate($image, 180, 0);
+                    $rotation = 180;
                     break;
                 case 6:
-                    $image = imagerotate($image, -90, 0);
+                    $rotation = -90;
                     break;
                 case 8:
-                    $image = imagerotate($image, 90, 0);
+                    $rotation = 90;
                     break;
+            }
+            if ($rotation !== 0) {
+                $rotated = @imagerotate($image, $rotation, 0);
+                if ($rotated !== false) {
+                    if (PHP_VERSION_ID < 80000) {
+                        imagedestroy($image);
+                    }
+                    $image = $rotated;
+                }
             }
         }
     }

@@ -1,2 +1,15 @@
 {
+    "name": "hcl50/d",
+    "description": "D · 私人日记应用（PHP + MySQL）",
+    "type": "project",
+    "license": "proprietary",
+    "require": {
+        "php": ">=7.4",
+        "ext-pdo": "*",
+        "ext-pdo_mysql": "*",
+        "ext-mbstring": "*",
+        "ext-gd": "*",
+        "ext-curl": "*",
+        "ext-exif": "*"
+    }
 }

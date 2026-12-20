@@ -50,15 +50,16 @@ $defaults = [
 $values = $defaults;
 
 /* 运行环境检查 */
+$phpOk = version_compare(PHP_VERSION, '7.4.0', '>=');
 $requirements = [
-    'PHP >= 7.4'   => version_compare(PHP_VERSION, '7.4.0', '>='),
+    'PHP >= 7.4'   => $phpOk,
     'PDO MySQL'    => extension_loaded('pdo_mysql'),
     'mbstring'     => extension_loaded('mbstring'),
     'GD 图片处理'  => extension_loaded('gd'),
     'cURL'         => extension_loaded('curl'),
     'EXIF'         => extension_loaded('exif'),
 ];
-$blocking = !$requirements['PHP >= 7.4'] || !$requirements['PDO MySQL'];
+$blocking = !$phpOk || !$requirements['PDO MySQL'];
 
 /**
  * 连接数据库并按需创建库与表。
@@ -335,6 +336,7 @@ page_open(($isSettings ? '系统设置' : '安装') . ' · D', $extraHead);
                 <?php endforeach; ?>
             </ul>
             <p class="install-note">至少需要 PHP 7.4 与 PDO MySQL。GD 用于图片压缩，cURL 用于 AI 功能。</p>
+            <p class="install-note">当前 PHP 版本：<?= h(PHP_VERSION) ?>，已适配 PHP 8.4。</p>
         </div>
         <br />
     <?php endif; ?>
